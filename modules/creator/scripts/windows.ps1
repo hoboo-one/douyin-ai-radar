@@ -22,9 +22,14 @@ function Install-VerifiedArchive($Url, $File, $Algorithm, $Digest) {
 }
 if ($Action -eq 'update') {
     $version = (Get-Content -Raw -LiteralPath "$PSScriptRoot/version.json" | ConvertFrom-Json).version
-    $remote = Invoke-RestMethod 'https://api.github.com/repos/hoboo-one/douyin-ai-radar/releases/latest'
-    Write-Host "当前 v$version   最新 $($remote.tag_name)"
-    if ([version]($remote.tag_name.TrimStart('v')) -gt [version]$version) { Write-Host "有可用更新 $($remote.html_url)" }
+    $release = 'https://github.com/hoboo-one/douyin-ai-radar/releases/latest'
+    $url = & curl.exe --silent --show-error --fail --location --max-time 20 --output NUL --write-out '%{url_effective}' $release
+    if ($LASTEXITCODE -ne 0 -or $url -notmatch '^https://github\.com/hoboo-one/douyin-ai-radar/releases/tag/v(\d+\.\d+\.\d+)$') {
+        throw "无法获取版本，请访问 $release"
+    }
+    $latest = $Matches[1]
+    Write-Host "当前 v$version   最新 v$latest"
+    if ([version]$latest -gt [version]$version) { Write-Host "有可用更新 $url" }
     else { Write-Host '已是最新版本。' }
     exit 0
 }
