@@ -5,39 +5,23 @@
 - 用 Windows 上的 Edge 每半小时读取抖音公开热榜 50 条，按标题筛选 AI 话题。
 - 最多展示 10 条。在榜话题优先，空位用过去 24 小时已离榜话题的观测峰值补充，保留采样时间。
 - 可查看原话题、收藏选题、对比排名与热度。离榜和采集失败会中断走势。
-- 可选用本机 Codex 账号生成视频切入点和对照实测方案，默认关闭。该功能会把公开话题信息发送给模型服务并消耗账号额度。
+- 可选用本机 Codex 账号生成视频切入点和对照实测方案，启动器检测到 ChatGPT 登录后自动启用。该功能会把公开话题信息发送给模型服务并消耗账号额度。
 
 公开热度无法换算为实际推流量。标题筛选有误差，无法覆盖没有进入综合热榜的垂直爆款。页面结构或登录要求变化可能导致采集失败。本项目与抖音官方无关联。
 
-## 本机运行
+## Windows 一键安装
 
-需要 Windows、Node.js 24.22.1 或更高的 24.x、npm、PostgreSQL 17 和 Microsoft Edge。先创建一个空的专用 PostgreSQL 数据库，准备有建表权限的连接地址。以下命令在 PowerShell 中执行。
+**[下载最新版 ZIP](https://github.com/hoboo-one/douyin-ai-radar/releases/latest)** · [安装与维护说明](docs/windows-install.md)
 
-```powershell
-git clone https://github.com/hoboo-one/douyin-ai-radar.git
-Set-Location douyin-ai-radar
-npm.cmd ci
-npm.cmd run build -w @aihot/web
-$env:DATABASE_URL = Read-Host 'PostgreSQL URL'
-$env:API_HOST = '127.0.0.1'
-$env:API_PORT = '3000'
-$env:SITE_URL = 'http://127.0.0.1:3000'
-$env:MODEL_CALLS_ENABLED = 'false'
-$env:COLLECT_ENABLED = 'true'
-$env:CREATOR_CHARTS_ENABLED = 'true'
-node scripts/migrate.ts
-```
+支持 Windows 10/11 x64。无需预装 Git、Docker、Node.js 或 PostgreSQL。
 
-确认迁移成功后，在同一窗口执行以下命令。保留窗口，退出时按 Ctrl+C。
+1. 在发布页下载 **Source code (zip)**，完整解压到本机可写目录。
+2. 双击 **一键安装.cmd**，保持联网，首次安装完成后浏览器自动打开工作台。
+3. 以后双击 **启动选题页.cmd**。保留运行窗口，退出时双击 **停止服务.cmd**。
 
-```powershell
-$worker = Start-Process -FilePath node.exe -ArgumentList 'apps/worker/src/main.ts' -WindowStyle Hidden -PassThru
-try { node apps/api/src/main.ts } finally { Stop-Process -Id $worker.Id -ErrorAction SilentlyContinue }
-```
+安装器将校验并安装本地运行时、安装依赖、构建网页和初始化独立数据库。端口冲突时自动另选端口，以启动窗口的地址为准。采集需要 Microsoft Edge。AI 功能需要 Windows 版 Codex 桌面应用、ChatGPT 登录、模型权限和可用额度。未登录也能浏览热榜。
 
-访问 [选题工作台](http://127.0.0.1:3000/creator/studio) 或 [简洁版](http://127.0.0.1:3000/creator)。首次使用可在工作台手动采样，或等待整点及半点任务。请勿把本机接口暴露到公网。不要上传数据库、Cookie、账号凭据或 .env 文件。
-
-仓库中的中文启动脚本依赖开发机单独安装的本地运行时，首次克隆请使用上面的命令。更多细节见[模块说明](docs/creator-architecture.md)。模型功能还需要本机 Codex 桌面应用、可用模型权限和服务预算，相关实现见 [brief.ts](modules/creator/backend/brief.ts)。
+**检查更新.cmd** 只检查新版本。**卸载.cmd** 保留数据库、密码和源码。请勿上传或分享本机的 `.data` 目录。详见[工作台架构与数据口径](docs/creator-architecture.md)。
 
 ## 代码和许可
 

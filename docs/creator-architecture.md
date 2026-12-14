@@ -1,6 +1,6 @@
 # 抖音 AI 选题页
 
-打开[本机选题页](http://127.0.0.1:3000/creator)。电脑重启后双击项目根目录的 `启动选题页.cmd`，保留窗口。按 Ctrl+C 停止网页和采集进程。独立数据库绑定本机 35438 端口。未设置开机自启。启动程序依赖本机已配置的 `.data/runtime`、`.data/creator.pgpass`、`.data/creator-db`、Edge、Codex 桌面应用、开发依赖和前端构建。不要删除或分享 `.data`。
+Windows x64 用户先看[安装与维护](windows-install.md)。双击 `一键安装.cmd` 后会打开工作台，日常使用双击 `启动选题页.cmd`。保留窗口，退出请用 `停止服务.cmd`。默认[工作台](http://127.0.0.1:3000/creator/studio)和[简洁版](http://127.0.0.1:3000/creator)位于本机 3000 端口，数据库优先使用 35438。占用时自动选择可用端口，实际地址以窗口为准。没有设置开机自启。不要删除或分享 `.data`。
 
 ## 怎样判断热度
 
@@ -13,6 +13,6 @@
 ## 数据与费用
 
 - `modules/creator/backend/collect.ts` 采集，`packages/backend/src/publication/creator.ts` 只读取抖音记录。`GET /api/site/creator` 返回一份 `board`。页面刷新只重读本机接口。保留 30 天榜单与选题建议。
-- 采集条件为 Windows、`COLLECT_ENABLED=true`、`CREATOR_CHARTS_ENABLED=true` 且数据库名不以 `_test` 或 `_ci` 结尾。开发和测试中关闭采集、模型和推送。本机启动程序仅给 worker 开启实际运行所需的采集与模型开关。
+- 采集条件为 Windows、`COLLECT_ENABLED=true`、`CREATOR_CHARTS_ENABLED=true` 且数据库名不以 `_test` 或 `_ci` 结尾。开发和测试中关闭采集、模型和推送。本机启动程序检测到 Edge 时允许定时和手动采集，只有 worker 可以调用模型。
 - 每小时第 10 分钟检查一次。最近 24 小时没有成功批次时，按热度选最多十个在榜候选，通过现有 Codex 账号传入话题标题、来源、名次和热度。模型配置为 `gpt-6.3-astra` 和 `high`。建议只匹配相同 ID 和标题的在榜话题，提供拍摄切入点、对照演示和核实事项。
 - 必须开启 `MODEL_CALLS_ENABLED` 和 `CREATOR_BRIEF_ENABLED`，并设定独立的 `creator-codex` 每日一次请求预算。无法确认账号额度、存在额外付费点数或任一窗口已使用 95% 时暂停。没有 API Key 回退，不购买额外额度。
