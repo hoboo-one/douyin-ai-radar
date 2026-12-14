@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>抖音 AI 选题 · 空间流体工作台</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/creator/studio/style.css">
+<script type="module" src="/creator/studio/app.js"></script>
+</head>
+<body>
+<canvas id="fluid-canvas" aria-hidden="true"></canvas>
+<div class="optical-veil" aria-hidden="true"></div>
+
+<div class="workspace">
+  <!-- 1. 顶部双悬浮 macOS Liquid-Glass 灵动胶囊坞 -->
+  <header class="dock-wrap">
+    <div class="capsule-dock">
+      <div class="brand">
+        <span class="brand-orb" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M5 17v-5M10 19V7M15 16v-6M20 13V5"/></svg>
+        </span>
+        <span class="brand-name">抖音 AI 选题</span>
+      </div>
+
+      <nav class="seg-track" id="view-seg" aria-label="榜单视图">
+        <span class="seg-glider" aria-hidden="true"></span>
+        <button type="button" class="seg-btn" id="tab-all" aria-pressed="true">
+          <span>今日热榜</span>
+          <span class="count-badge" id="count-all">0</span>
+        </button>
+        <button type="button" class="seg-btn" id="tab-saved" aria-pressed="false">
+          <span>收藏夹</span>
+          <span class="count-muted" id="count-saved">0</span>
+        </button>
+      </nav>
+    </div>
+
+    <div class="dock-right">
+      <div class="live-status" id="live-status" role="status" aria-live="polite">
+        <span class="pulse-dot" id="status-dot" aria-hidden="true"></span>
+        <span id="status-text">正在连接本机榜单…</span>
+      </div>
+
+      <button type="button" class="spotlight-trigger" id="open-spotlight" title="打开快速搜索与指令面板 (⌘K)">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <span id="search-pill-text">搜索话题或指令…</span>
+        <kbd class="kbd">⌘K</kbd>
+      </button>
+
+      <button type="button" class="collect-pill-btn" id="btn-collect" title="调用本机 Edge 立即抓取最新抖音热榜">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+        <span id="btn-collect-text">立即采集</span>
+      </button>
+
+      <button type="button" class="icon-circle" id="btn-refresh" title="读取本机最新采样数据" aria-label="刷新本机数据">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- 异常/断采/搜索过滤轻透提示横幅 -->
+  <div class="notice-banner" id="notice-banner" hidden role="status"></div>
+
+  <!-- 移动端首屏榜首焦点速览卡（点击展开全屏弹性研判抽屉） -->
+  <button type="button" class="mobile-hero-teaser" id="mobile-hero-teaser" hidden></button>
+
+  <!-- 2. 主视觉空间焦点舱（桌面常驻 / 移动端化为 iOS 弹性液态玻璃抽屉 Sheet） -->
+  <div class="sheet-backdrop" id="sheet-backdrop" hidden></div>
+  <section class="hero-stage" id="hero-stage" aria-live="polite">
+    <!-- 移动端抽屉顶部导航栏 -->
+    <div class="mobile-sheet-bar">
+      <div class="sheet-grabber" aria-hidden="true"></div>
+      <div class="sheet-nav-row">
+        <button type="button" class="glass-btn-sm" id="sheet-close">← 返回榜单</button>
+        <div class="sheet-nav-actions">
+          <button type="button" class="glass-btn-sm" id="sheet-save-btn">☆ 收藏</button>
+          <button type="button" class="glass-btn-sm" id="sheet-copy-btn">复制简报</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 骨架屏 / 空状态 / 焦点主内容由 app.js 丝滑注入 -->
+    <div class="hero-left" id="hero-left">
+      <div class="skeleton-block sk-title"></div>
+      <div class="skeleton-block sk-metric"></div>
+      <div class="bento-pods">
+        <div class="bento-pod"><div class="skeleton-block sk-pod"></div></div>
+        <div class="bento-pod"><div class="skeleton-block sk-pod"></div></div>
+        <div class="bento-pod"><div class="skeleton-block sk-pod"></div></div>
+      </div>
+    </div>
+
+    <div class="hero-chart-card" id="hero-right">
+      <div class="chart-top">
+        <div class="chart-title-wrap">
+          <span class="chart-title" id="chart-heading">24 小时连续在榜轨迹</span>
+          <span class="chart-sub" id="chart-subtitle">正在读取采样序列…</span>
+        </div>
+        <div class="seg-track mini-seg" id="chart-mode-seg" role="group" aria-label="走势维度">
+          <span class="seg-glider" aria-hidden="true"></span>
+          <button type="button" class="seg-btn" data-chart-mode="rank" aria-pressed="true">榜位轨迹</button>
+          <button type="button" class="seg-btn" data-chart-mode="heat" aria-pressed="false">热度曲线</button>
+        </div>
+      </div>
+      <div class="chart-stage" id="chart-stage">
+        <div class="skeleton-block sk-chart"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. Google Trends × macOS 热榜动量流 -->
+  <section class="stream-section" aria-label="AI 话题动量列表">
+    <div class="stream-bar">
+      <div class="filter-cluster">
+        <div class="seg-track" id="sort-seg" role="group" aria-label="排序方式">
+          <span class="seg-glider" aria-hidden="true"></span>
+          <button type="button" class="seg-btn" data-sort="heat" aria-pressed="true">热度峰值</button>
+          <button type="button" class="seg-btn" data-sort="rise" aria-pressed="false">飙升势能</button>
+          <button type="button" class="seg-btn" data-sort="stay" aria-pressed="false">持久霸榜</button>
+        </div>
+
+        <button type="button" class="glass-pill-toggle" id="filter-brief" aria-pressed="false">
+          <span class="sparkle-icon" aria-hidden="true">✦</span>
+          <span id="filter-brief-label">仅看编导方案</span>
+        </button>
+
+        <button type="button" class="clear-query-pill" id="clear-query" hidden></button>
+      </div>
+
+      <div class="stream-meta-right">
+        <span class="stream-count" id="stream-count"></span>
+        <span class="key-hint" aria-hidden="true">
+          <kbd class="kbd">↑</kbd><kbd class="kbd">↓</kbd>
+          <span>丝滑切换焦点</span>
+        </span>
+      </div>
+    </div>
+
+    <div class="momentum-list" id="momentum-list"></div>
+    <p class="stream-footnote" id="stream-note"></p>
+  </section>
+
+  <!-- 4. 底部折叠式数据口径说明 -->
+  <details class="methods-card">
+    <summary>
+      <span>数据来源与热度计算口径</span>
+      <span class="methods-clock" id="beijing-clock"></span>
+    </summary>
+    <div class="methods-body">
+      <p>唯一信源为<a href="https://www.douyin.com/hot" target="_blank" rel="noopener noreferrer">抖音热榜</a>公开的 50 条有效话题，按话题标题筛选 AI 新产品、模型实测、教程与前沿事件，过滤明显营销及未经证实的传闻。热度是平台公开指标，无法据此换算实际推荐曝光量或播放量；标题筛选可能误判或漏选，开拍前请点开原话题核实事实与演示条件。</p>
+      <p>排名升幅与热度变化对比同一话题约两小时前的数据，连续记录不足两小时时按实际间隔比较；只有一个采样点时不计算差值。掉榜、采样失败或间隔超过 40 分钟会中断连续曲线，重新上榜按新一段轨迹统计。</p>
+      <p>本机后台每 30 分钟采样一次；页面刷新只重读本机数据库结果，不触发采集或模型调用。收藏仅保存在当前浏览器本地存储，话题掉榜后仍可在「收藏夹」查看当时快照并访问原话题。</p>
+    </div>
+  </details>
+</div>
+
+<!-- 5. macOS Spotlight ⌘K 瞬时搜索与快捷指令浮层 -->
+<div class="spotlight-backdrop" id="spotlight-backdrop" hidden role="dialog" aria-modal="true" aria-label="搜索话题与快捷指令">
+  <div class="spotlight-modal" id="spotlight-modal">
+    <div class="sp-input-row">
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#4658e8" stroke-width="2.3" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg>
+      <input type="search" id="spotlight-input" class="sp-input" placeholder="搜索在榜 AI 选题、收藏快照或执行快捷指令…" autocomplete="off" spellcheck="false">
+      <button type="button" class="kbd kbd-btn" id="spotlight-esc">ESC</button>
+    </div>
+    <div class="sp-body" id="spotlight-results"></div>
+    <div class="sp-foot">
+      <div class="sp-moods">
+        <span>流体引擎联动：</span>
+        <span class="mood-dot"><span class="swatch swatch-surge"></span>飙升冰青</span>
+        <span class="mood-dot"><span class="swatch swatch-steady"></span>平稳珠光</span>
+        <span class="mood-dot"><span class="swatch swatch-cool"></span>回落暖珀</span>
+      </div>
+      <span>↑↓ 选择 · ↵ 执行</span>
+    </div>
+  </div>
+</div>
+
+<!-- 6. 轻量液态毛玻璃 Toast 反馈 -->
+<div class="toast-pill" id="toast-pill" role="status" aria-live="polite" hidden></div>
+</body>
+</html>

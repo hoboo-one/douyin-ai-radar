@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>抖音 AI 热榜 · 视频选题</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/creator/style.css">
+<script defer src="/creator/app.js"></script>
+</head>
+<body>
+<header><nav>
+  <b><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M6 22V14M13 26V7M20 23V11M27 18V4"/></svg>抖音 AI 选题</b>
+  <button id="all" aria-pressed="true">今日热榜</button>
+  <button id="saved" aria-pressed="false">已收藏</button>
+  <button id="refresh" title="读取本机最新数据">刷新数据</button>
+</nav></header>
+<main>
+<div class="title"><h1>抖音上，哪些 AI 话题最热？</h1><span id="clock"></span></div>
+<p id="message" role="status">正在读取本机榜单…</p>
+<div class="grid">
+  <section class="panel list">
+    <div class="bar"><div id="sort"></div><small id="count"></small></div>
+    <div id="rows"></div>
+    <p class="note" id="note"></p>
+  </section>
+  <article id="detail" class="panel" aria-live="polite"></article>
+</div>
+<details class="methods">
+  <summary>数据来源与计算方式</summary>
+  <p>从<a href="https://www.douyin.com/hot" target="_blank" rel="noopener">抖音热榜</a>的 50 条话题中按标题筛选 AI 相关内容，按平台显示的热度降序排列，同热度时保留原榜顺序。热度是平台公开指标，无法据此得出实际推流量、曝光量或播放量。标题可能误判或漏选，开拍前请核对原话题和信源。</p>
+  <p>热度变化和排名变化比较同一话题约两小时前的数据，记录不足时显示实际间隔。热度有取整误差。掉榜、采样失败或相隔超过 40 分钟会中断曲线。</p>
+  <p>每半小时采集一次，需本机和后台保持运行。刷新只读取本机数据。收藏保存在此浏览器，掉榜后仍可访问原话题。</p>
+</details>
+</main>
+</body></html>

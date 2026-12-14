@@ -1,0 +1,36 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "cards"
+  ],
+  "properties": {
+    "cards": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "index",
+          "angle",
+          "demo",
+          "check"
+        ],
+        "properties": {
+          "index": {
+            "type": "integer"
+          },
+          "angle": {
+            "type": "string"
+          },
+          "demo": {
+            "type": "string"
+          },
+          "check": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

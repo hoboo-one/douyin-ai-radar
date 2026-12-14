@@ -1,0 +1,70 @@
+/* The standalone page uses the same scale as apps/web/app/app.css. */
+:root {
+  --text-ui-body: 15px;
+  --text-ui-heading-sm: 18px;
+  --text-ui-label: 13px;
+  --text-ui-title-6: 32px;
+  --text-ui-heading-lg-md: 23px;
+  --text-ui-body-lg: 16px;
+  --text-ui-body-sm: 14px;
+  --text-ui-caption: 12px;
+  --text-ui-heading-plus: 21px;
+  --text-ui-title-1: 25px;
+  --text-ui-caption-sm: 11px;
+  --text-ui-heading-md: 19px;
+  --text-ui-subheading-sm: 17px;
+  --radius-tile: 10px;
+  --radius-control: 8px;
+  --radius-sheet: 16px;
+  --radius-mark: 5px;
+  --radius-card: 12px;
+  --radius-panel: 14px;
+}
+*{box-sizing:border-box}
+:root{--ink:#15213b;--muted:#64718a;--line:#e2e7f0;--blue:#294fe9;--green:#007858;--orange:#ad480b}
+body{margin:0;background:#f5f7fb;color:var(--ink);font:var(--text-ui-body)/1.65 "Segoe UI","Microsoft YaHei",sans-serif}
+button,a{touch-action:manipulation}button{cursor:pointer;border:0;background:none;font:inherit;color:inherit;padding:0}
+button:focus-visible,a:focus-visible{outline:3px solid #ff9457;outline-offset:2px}a{color:var(--blue);text-underline-offset:4px}
+header,.panel{background:white;border:1px solid var(--line)}header{border-width:0 0 1px}
+nav,main{width:min(1220px,93%);margin:auto}
+nav,.title,.bar,.line,.tags,nav b,.actions{display:flex;align-items:center;gap:12px}
+nav{height:72px;gap:34px}nav b{font-size:var(--text-ui-heading-sm);margin-right:22px}nav svg{width:34px;background:var(--blue);stroke:white;stroke-linecap:round;stroke-width:3.2;padding:4px;border-radius:var(--radius-tile)}
+nav button{height:100%;font-weight:600;color:var(--muted);border-bottom:3px solid transparent}
+nav button[aria-pressed=true]{color:var(--blue);border-color:var(--blue)}
+#refresh{margin-left:auto;border:1px solid var(--line);border-radius:var(--radius-control);height:auto;font-size:var(--text-ui-label);padding:6px 14px}
+#refresh:hover{border-color:var(--blue);color:var(--blue)}
+main{padding:32px 0 54px}h1,h2,h3,p{margin:0}h1{font-size:var(--text-ui-title-6);letter-spacing:-1px}h2{font-size:var(--text-ui-heading-lg-md);line-height:1.5;text-wrap:balance;margin:15px 0 10px}h3{font-size:var(--text-ui-body-lg)}
+.title,.bar,.line{justify-content:space-between}.title span,small,#message,.note,.methods,.hint{color:var(--muted);font-size:var(--text-ui-label)}
+.primary{background:var(--blue);color:white;border-color:var(--blue)}
+.grid{margin-top:22px;display:grid;grid-template-columns:1.04fr 1fr;gap:20px;align-items:start}
+.panel{border-radius:var(--radius-sheet);box-shadow:0 4px 14px #243c6305;overflow:hidden}
+.bar{padding:16px 20px;border-bottom:1px solid var(--line)}#sort{background:#f0f3f8;border-radius:var(--radius-control);padding:3px;display:flex}#sort button{padding:5px 13px;border-radius:var(--radius-control);font-size:var(--text-ui-label);font-weight:600;color:#56637c}
+#sort button[aria-pressed=true]{background:white;box-shadow:0 1px 4px #132d581a;color:var(--blue)}
+.row{display:grid;grid-template-columns:42px 1fr 85px;text-align:left;width:100%;padding:20px 19px;gap:9px;border-bottom:1px solid var(--line);align-items:center}
+.row:hover{background:#f8faff}.row[aria-pressed=true]{background:#eef3ff;box-shadow:inset 4px 0 var(--blue)}
+.rank{align-self:start;font:bold var(--text-ui-body-lg)/1.65 Consolas,monospace;color:#75829c}.row[aria-pressed=true] .rank{color:var(--blue)}
+.topic{font-size:var(--text-ui-body-lg);font-weight:600;overflow-wrap:anywhere;line-height:1.45;display:block;text-wrap:pretty}
+.tags{color:#5a6881;font-size:var(--text-ui-caption);flex-wrap:wrap;gap:3px 13px;margin-top:8px}
+.movement{font-size:var(--text-ui-caption);text-align:right;font-weight:600}.up{color:var(--green)}.down,#message.warn{color:var(--orange)}.flat{color:#64718a}
+svg.spark{display:block;width:100%;height:31px;margin-bottom:4px}.note{padding:14px 21px}
+#detail{padding:25px 27px;scroll-margin-top:10px;position:sticky;top:12px}
+.label{color:#2049cf;background:#eaf0ff;font-size:var(--text-ui-caption);font-weight:600;padding:4px 10px;border-radius:var(--radius-mark)}
+.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:20px 0}.metrics div{border-left:2px solid #dce4fa;padding-left:12px}
+.metrics b{display:block;font-size:var(--text-ui-heading-plus);font-variant-numeric:tabular-nums}
+.plot{background:#fafbfe;border:1px solid var(--line);border-radius:var(--radius-card);padding:15px 17px;margin:18px 0}
+.plot svg{display:block;width:100%;height:116px;margin:10px 0}.plot p{margin:16px 0 6px;font-size:var(--text-ui-body-sm)}
+.pitch{padding:17px 20px;border-radius:var(--radius-panel);background:#192b50;color:white;margin:16px 0}
+.pitch p{font-size:var(--text-ui-body-sm);color:#d9e6ff;margin-top:6px}
+.actions{margin-top:18px}.actions>*{font-size:var(--text-ui-body-sm);font-weight:600;border-radius:var(--radius-control);padding:9px 14px;text-decoration:none}.actions button{border:1px solid #cfdaef;color:var(--blue)}
+.empty{padding:36px 22px;color:var(--muted);font-size:var(--text-ui-body-sm)}.methods{margin-top:22px}.methods p{margin:10px 0}summary{cursor:pointer;font-weight:600}
+.pitch small{color:#b5caff;display:block;margin-bottom:6px}
+@media(max-width:950px){.grid{grid-template-columns:1fr}.row{padding:15px 17px}#detail{position:static}}
+@media(max-width:640px){
+ nav{height:60px;gap:15px}nav b{font-size:var(--text-ui-body-sm);gap:6px;margin:0}nav svg{width:26px}nav button,#refresh{font-size:var(--text-ui-caption)}#refresh{padding:4px 6px}
+ main{padding-top:18px}h1{font-size:clamp(var(--text-ui-heading-md),5.8vw,var(--text-ui-title-1))}.title{display:block}.title span{font-size:var(--text-ui-caption)}#message{margin-top:5px}
+ .row{grid-template-columns:33px 1fr 63px;gap:5px;padding:14px 12px}.topic{font-size:var(--text-ui-body-sm)}.tags{gap:3px 8px;font-size:var(--text-ui-caption-sm)}.rank{font-size:var(--text-ui-body-sm)}
+ .bar{gap:4px;padding:12px 10px}#sort button{padding:6px 8px;font-size:var(--text-ui-caption)}.bar small{font-size:var(--text-ui-caption-sm)}
+ #detail{padding:16px}h2{font-size:var(--text-ui-heading-md)}.metrics b{font-size:var(--text-ui-subheading-sm)}.metrics div{padding-left:7px}.metrics small{font-size:var(--text-ui-caption)}
+ .metrics{gap:4px}.note{padding:12px}.plot{padding:12px}.line{gap:6px}.line small{font-size:var(--text-ui-caption)}
+}
+@media(max-width:375px){nav{gap:10px}nav svg{display:none}#sort button{padding:6px}.metrics small{font-size:var(--text-ui-caption-sm)}}
