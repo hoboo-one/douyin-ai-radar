@@ -9,7 +9,7 @@ let savedOnly = false;
 let sortMode = "heat"; // "heat" | "rise" | "stay"
 let briefOnly = false;
 let queryFilter = "";
-let chartMode = "rank"; // "rank" | "heat"
+let chartMode = "sources";
 let selectedId = "";
 let picks = loadPicks();
 let visibleRows = [];
@@ -100,14 +100,14 @@ function formatDurationCompact(min) {
 }
 
 function parseHeatDisplay(heatStr) {
-  const clean = String(heatStr || "").replace(/热度$/, "").trim();
+  const clean = String(heatStr || "").replace(/(?:热度|赞)$/, "").trim();
   const m = clean.match(/^(\d+(?:\.\d+)?)(万|亿)?$/);
-  if (!m) return { numText: clean || "—", unitText: "热度", rawWan: null };
+  if (!m) return { numText: clean || "—", unitText: heatStr.endsWith("赞") ? "赞" : "热度", rawWan: null };
   const num = Number(m[1]);
   const unit = m[2] || "";
   const rawWan = unit === "亿" ? num * 10000 : unit === "万" ? num : num / 10000;
   const formatted = num >= 1000 ? num.toLocaleString("zh-CN", { maximumFractionDigits: 1 }) : m[1];
-  return { numText: formatted, unitText: unit + "热度", rawWan, unit };
+  return { numText: formatted, unitText: unit + (heatStr.endsWith("赞") ? "赞" : "热度"), rawWan, unit };
 }
 
 function formatHeatValue(val) {
@@ -122,7 +122,7 @@ function formatHeatValue(val) {
 
 function formatHeatDelta(hd) {
   if (hd == null || !Number.isFinite(hd)) return "";
-  if (hd === 0) return "热度持平";
+  if (hd === 0) return "点赞持平";
   const abs = Math.abs(hd);
   const txt = abs >= 10000 ? (abs / 10000).toFixed(1).replace(/\.0$/, "") + "万" : abs.toLocaleString("zh-CN");
   return (hd > 0 ? "+" : "-") + txt;
@@ -188,7 +188,16 @@ async function copyToClipboard(text, successMsg = "✓ 已复制到剪贴板") {
   }
 }
 
+function speedLabel(x) {
+  return x.speed == null ? "速度未知" : "约 " + x.speed.toLocaleString("zh-CN") + " 次/时";
+}
+
+function dateLabel(x) {
+  return x.publishedDay ? x.publishedDay+"发布" : "发布时间未知";
+}
+
 function topicUrl(x) {
+  if (x.video) return "https://www.douyin.com/video/" + encodeURIComponent(x.id);
   return "https://www.douyin.com/hot/" + encodeURIComponent(x.id) + "/" + encodeURIComponent(x.title);
 }
 
@@ -196,10 +205,10 @@ function buildMarkdownBrief(x, board) {
   const old = Boolean(x.archived || board?.stale || board?.failure);
   const lines = [
     `# ${x.title}`,
-    `- 平台榜位：抖音热榜 #${x.rank}${old ? "（历史快照）" : ""}`,
-    `- 话题热度：${x.heat}${!old && x.delta != null ? `（近 ${formatDuration(x.minutes)} ${deltaLabel(x.delta)}${x.heatDelta ? "，" + formatHeatDelta(x.heatDelta) : ""}）` : ""}`,
+    `- 样本排名： #${x.rank}${old ? "（历史快照）" : ""}`,
+    `- 代表视频：${x.heat}${!old && x.delta != null ? `（近 ${formatDuration(x.minutes)} ${deltaLabel(x.delta)}${x.heatDelta ? "，" + formatHeatDelta(x.heatDelta) : ""}）` : ""}`,
     `- 采样时间：${x.peakAt ? stampOf(x.peakAt)+" 观测峰值" : old ? "历史样本" : stampOf(board.at)}`,
-    `- 原话题链接：${topicUrl(x)}`,
+    `- 原作链接：${topicUrl(x)}`,
   ];
   if (x.suggestion && !old) {
     lines.push(
@@ -365,12 +374,30 @@ function renderInteractiveChart(x, board) {
   }
   requestAnimationFrame(() => syncGlider($("chart-mode-seg")));
 
-  if (!x) {
-    heading.textContent = "24 小时连续在榜轨迹";
-    subtitle.textContent = "选择话题查看采样轨迹";
-    const empty = el("div", "single-point-stage");
-    empty.append(el("p", "chart-sub", "当前列表暂无可绘制的话题样本"));
-    stage.append(empty);
+  $("chart-mode-seg").hidden = !x || !x.video;
+  if (!x || !x.video || chartMode === "sources") {
+    const sources = x?.sources || [];
+    heading.textContent = x ? "选题来源" : "搜索范围";
+    subtitle.textContent = x ? (sources.length ? sources.length+" 条视频 · "+(x.creators || "未知")+" 位作者" : "历史收藏")
+      : "从抖音视频中发现 AI 选题";
+    const panel = el("div", "source-panel");
+    if (!sources.length) {
+      const tags = el("div","query-tags");
+      for (const term of board.searchTerms || []) tags.append(el("span","",term));
+      panel.append(tags, el("p","chart-sub","每组最多 12 条，合并重复视频和同一事件。"));
+    }
+    for (const v of sources) {
+      const link = el("a","source-entry");
+      link.href = topicUrl({id:v.id,video:true});
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.append(el("b","",v.title+" ↗"),
+        el("small","",[v.author ? "@"+v.author : "作者未知",dateLabel(v),v.likes==null?"点赞未知":v.likes.toLocaleString()+" 赞",
+          v.comments!=null?v.comments+" 评论":"",v.shares!=null?v.shares+" 分享":""].filter(Boolean).join(" · ")),
+        el("small","","搜索词 · "+v.keywords.join(" / ")));
+      panel.append(link);
+    }
+    stage.append(panel);
     return;
   }
 
@@ -378,21 +405,19 @@ function renderInteractiveChart(x, board) {
   const isHeatMode = chartMode === "heat";
   const series = isHeatMode ? rawHistory.filter((p) => p.heat != null && Number.isFinite(p.heat)) : rawHistory;
 
-  heading.textContent = isHeatMode ? "24 小时连续热度曲线" : "24 小时连续在榜轨迹";
+  heading.textContent = isHeatMode ? "24 小时点赞记录" : "24 小时样本排名";
 
   if (series.length <= 1) {
-    subtitle.textContent = rawHistory.length <= 1 ? "本轮首次观测到在榜样本" : "有效热度采样点不足 2 个";
+    subtitle.textContent = rawHistory.length <= 1 ? "本轮首次看到这条视频" : "有效点赞记录不足 2 个";
     const beacon = el("div", "single-point-stage");
     const ring = el("div", "radar-ring");
     ring.append(el("div", "radar-core"));
-    const title = el("strong", "", `当前全站 #${String(x.rank).padStart(2, "0")} · ${x.heat}`);
+    const title = el("strong", "", `当前样本 #${String(x.rank).padStart(2, "0")} · ${x.heat}`);
     title.style.fontSize = "14px";
     const tip = el(
       "p",
       "chart-sub",
-      x.prior
-        ? `断采或离榜前曾于 ${stampOf(x.prior.at)} 位于第 ${x.prior.rank} 位；下一轮持续在榜后将连成新曲线。`
-        : "本轮只有一个有效采样点。下一轮（30 分钟后）仍在榜时将自动绘制连续轨迹。",
+      "再次手动采集到同一视频后，这里会显示它的变化。",
     );
     tip.style.maxWidth = "340px";
     beacon.append(ring, title, tip);
@@ -403,7 +428,7 @@ function renderInteractiveChart(x, board) {
   const first = series[0];
   const last = series.at(-1);
   const peakRank = Math.min(...rawHistory.map((p) => p.rank));
-  subtitle.textContent = `${shortClockOf(first.at)} #${String(first.rank).padStart(2, "0")} → ${shortClockOf(last.at)} #${String(last.rank).padStart(2, "0")} · 峰值 #${String(peakRank).padStart(2, "0")}（${series.length} 轮连续采样）`;
+  subtitle.textContent = `${shortClockOf(first.at)} #${String(first.rank).padStart(2, "0")} → ${shortClockOf(last.at)} #${String(last.rank).padStart(2, "0")} · 峰值 #${String(peakRank).padStart(2, "0")}（${series.length} 次采集）`;
 
   const W = 540;
   const H = 224;
@@ -423,7 +448,7 @@ function renderInteractiveChart(x, board) {
   if (!isHeatMode) {
     const ranks = series.map((p) => p.rank);
     const minR = Math.max(1, Math.min(...ranks) - 2);
-    const maxR = Math.min(50, Math.max(minR + 3, Math.max(...ranks) + 2));
+    const maxR = Math.max(minR + 3, Math.max(...ranks) + 2);
     yToCoord = (p) => padT + (plotH * (p.rank - minR)) / Math.max(1, maxR - minR);
     const mid1 = Math.round(minR + (maxR - minR) / 3);
     const mid2 = Math.round(minR + ((maxR - minR) * 2) / 3);
@@ -435,7 +460,7 @@ function renderInteractiveChart(x, board) {
     const heats = series.map((p) => p.heat);
     const minH = Math.min(...heats);
     const maxH = Math.max(...heats);
-    const padVal = Math.max(50000, (maxH - minH) * 0.18);
+    const padVal = Math.max(2, (maxH - minH) * 0.18);
     const lowH = Math.max(0, minH - padVal);
     const highH = maxH + padVal;
     yToCoord = (p) => padT + plotH * (1 - (p.heat - lowH) / Math.max(1, highH - lowH));
@@ -573,7 +598,7 @@ function renderInteractiveChart(x, board) {
     popTime.textContent = `${stampOf(item.at)} 采样${isLatest ? " · 最新" : isPeak ? " · 期间峰值" : ""}`;
 
     popMain.replaceChildren();
-    popMain.append(el("span", "", `全站 #${String(item.rank).padStart(2, "0")}`));
+    popMain.append(el("span", "", `样本 #${String(item.rank).padStart(2, "0")}`));
     if (item.heat != null) {
       const sep = el("span", "", "|");
       sep.style.color = "#cbd2e1";
@@ -676,30 +701,18 @@ function animateHeatNumber(node, heatStr) {
    主舞台左半舱 & 移动端抽屉渲染
    ========================================================= */
 function buildFallbackPods(x, old) {
-  const h = x.history || [];
-  const spanMs = h.length > 1 ? h.at(-1).at - h[0].at : 0;
-
   if (old) {
     return [
       { title: "01 · 历史快照说明", body: "该样本为离榜快照或当前暂无最新采样，不再计算涨跌对比，仅保留作选题参考。" },
-      { title: "02 · 开拍前复核", body: "建议先点开抖音原话题查看最新讨论与近期新增高赞视频，确认话题是否仍有长尾热度。" },
+      { title: "02 · 开拍前复核", body: "建议先点开抖音原作查看最新讨论与近期新增高赞视频，确认话题是否仍有长尾热度。" },
       { title: "03 · 素材与事实校验", body: "核实话题关联模型或产品官方发布时间、实测入口及演示边界，避免引用过时传闻。" },
     ];
   }
 
-  const rhythm =
-    x.delta < 0 && x.heatDelta < 0
-      ? "热度与榜位同步回落，流量高峰可能已过，投入半天以上制作前建议再观察一轮。"
-      : x.delta > 0
-        ? `近 ${formatDuration(x.minutes)} 榜位上升 ${x.delta} 位，正处于上升窗口期，适合快速跟进实测视角。`
-        : spanMs < 2 * 3600_000
-          ? "刚进入连续观测窗口，尚未形成长周期走势，建议先快速评估拍摄与复现成本。"
-          : "榜位保持相对稳定，建议查看话题下是否出现新的争议点或新玩法切口。";
-
   return [
-    { title: "01 · 趋势节奏研判", body: rhythm },
-    { title: "02 · 半日制作建议", body: "围绕观众能一眼看懂的前后对比或真实翻车边界切入，控制在半天到一天内完成实拍验证。" },
-    { title: "03 · 开拍前核实清单", body: "先点开原话题核实官方信源、版本号与公开可用性；标题筛选仅供参考，不预设结论。" },
+    { title: "视频来源", body: x.author ? "@"+x.author+" · "+dateLabel(x) : dateLabel(x) },
+    { title: "命中搜索词", body: x.keywords?.join(" / ") || "未知" },
+    { title: "开拍前核实", body: "这是关键词候选。先查看原视频，再核对产品版本、官方来源和演示条件。" },
   ];
 }
 
@@ -709,22 +722,32 @@ function renderHeroStage(x, idxInList, board) {
 
   const teaser = $("mobile-hero-teaser");
 
+  $("hero-stage").classList.toggle("no-topic", !x);
   if (!x) {
     fluidTargetMood = 0.0;
     teaser.hidden = true;
     const wrap = el("div");
-    const title = el("h1", "hero-title", savedOnly ? "收藏夹暂无符合条件的话题" : "当前暂无可展示的抖音 AI 话题");
+    const filtered = queryFilter || briefOnly || sortMode !== "heat";
+    const title = el("h1", "hero-title", savedOnly ? "收藏夹暂无符合条件的话题"
+      : board.busy ? "正在查找 AI 选题" : board.failure ? "本轮搜索未完成" : board.stale ? "搜索抖音 AI 视频"
+      : filtered ? "暂无符合筛选条件的话题" : `已采集 ${board.total} 条视频，暂未筛出相关选题`);
     const sub = el(
       "p",
       "pod-body",
-      queryFilter || briefOnly
-        ? "当前筛选条件未命中话题，可点击下方重置筛选或按 ESC 查看全部在榜选题。"
-        : board?.failure || board?.stale
-          ? "本机暂未读取到最新有效样本，请确认后台采集服务正常运行。"
-          : "等待本机下一轮抖音热榜采样完成后，筛出的 AI 话题会自动呈现在此工作台。",
+      savedOnly ? "可在「AI 选题」中收藏感兴趣的选题。"
+        : board.busy ? board.review : board.failure || board.stale ? (board.failure || "从近 7 天的搜索结果中找出值得跟进的事件，查看原视频和拍摄建议。")
+        : filtered ? "可切换到互动速度，清除搜索或编导方案筛选。"
+        : board.review || "当前榜单暂未匹配到 AI 话题。",
     );
     sub.style.marginTop = "10px";
     wrap.append(title, sub);
+    if (!savedOnly && !board.at && !board.busy && !board.failure) {
+      const start = el("button","btn-primary","开始搜索 →");
+      start.type = "button";
+      start.disabled = collectingNow;
+      start.onclick = triggerCollectNow;
+      wrap.append(start,el("p","chart-sub","首次使用请在弹出的 Edge 窗口完成抖音验证。"));
+    }
     left.append(wrap);
     renderInteractiveChart(null, board);
     return;
@@ -747,13 +770,13 @@ function renderHeroStage(x, idxInList, board) {
 
   const rankBadgeText = old
     ? `历史快照 · 原榜 #${String(x.rank).padStart(2, "0")}`
-    : `TOP ${String(idxInList + 1).padStart(2, "0")} · 抖音全站 #${String(x.rank).padStart(2, "0")}`;
+    : `TOP ${String(idxInList + 1).padStart(2, "0")} · 视频样本 #${String(x.rank).padStart(2, "0")}`;
   pills.append(el("span", "pill-tag pill-rank", rankBadgeText));
 
   if (x.suggestion && !old) {
     pills.append(el("span", "pill-tag pill-astra", "✦ Astra 高推理 · 编导精选"));
   } else if (!old) {
-    const phaseText = tone === "up" ? "▲ 势能上升期" : tone === "down" ? "▼ 热度回落期" : "● 持续观察期";
+    const phaseText = tone === "up" ? "▲ 势能上升期" : tone === "down" ? "▼ 排名回落期" : "● 持续观察期";
     pills.append(el("span", `pill-tag pill-phase-${tone}`, phaseText));
   }
 
@@ -775,25 +798,17 @@ function renderHeroStage(x, idxInList, board) {
 
   const hdText = !old ? formatHeatDelta(x.heatDelta) : "";
   const chipParts = [];
-  if (old) chipParts.push("离榜 / 历史快照");
+  if (old) chipParts.push("历史快照");
   else {
     chipParts.push(deltaLabel(x.delta));
-    if (hdText && hdText !== "热度持平") chipParts.push(`${hdText} (${formatDuration(x.minutes)})`);
+    if (hdText && hdText !== "点赞持平") chipParts.push(`${hdText} (${formatDuration(x.minutes)})`);
     else if (x.minutes > 0) chipParts.push(`对比 ${formatDuration(x.minutes)}前`);
   }
   metricStrip.append(el("span", `momentum-chip ${tone}`, chipParts.join(" · ")));
 
   const subStats = el("div", "sub-stats");
-  const s1 = el("span");
-  s1.append("连续在榜 ", el("b", "", h.length > 1 ? formatDuration(stayMinutes) : "首次采样"));
-  const s2 = el("span");
-  s2.append("期间峰值 ", el("b", "", "#" + String(peakRank).padStart(2, "0")));
-  subStats.append(s1, s2);
-  if (x.prior) {
-    const s3 = el("span");
-    s3.append("断采/重返前 ", el("b", "", `${shortClockOf(x.prior.at)} #${x.prior.rank}`));
-    subStats.append(s3);
-  }
+  subStats.append(el("b","",speedLabel(x)), el("span","",dateLabel(x)));
+  if (x.author) subStats.append(el("span","", "@"+x.author));
   metricStrip.append(subStats);
 
   // 3) 3 枚横向 macOS Bento 灵感舱
@@ -828,7 +843,7 @@ function renderHeroStage(x, idxInList, board) {
   openLink.href = topicUrl(x);
   openLink.target = "_blank";
   openLink.rel = "noopener noreferrer";
-  openLink.append(el("span", "", "打开抖音原话题"), el("span", "", "↗"));
+  openLink.append(el("span", "", "打开抖音原作"), el("span", "", "↗"));
 
   const saveBtn = el("button", "btn-glass" + (isSaved ? " saved" : ""), isSaved ? "★ 已收藏选题" : "☆ 收藏选题");
   saveBtn.type = "button";
@@ -845,7 +860,7 @@ function renderHeroStage(x, idxInList, board) {
   if (x.suggestion && !old) {
     actionsRow.append(el("span", "astra-stamp", `拍摄建议生成于 ${x.suggestion.date}`));
   } else {
-    actionsRow.append(el("span", "astra-stamp", "开拍前请点开原话题核实事实与演示条件"));
+    actionsRow.append(el("span", "astra-stamp", "开拍前请点开原作核实事实与演示条件"));
   }
 
   left.append(headBlock, metricStrip, podsGrid, actionsRow);
@@ -928,14 +943,8 @@ function getFilteredRows() {
     rows = [...rows, ...offlineSnapshots];
   }
 
-  if (sortMode !== "heat") {
-    rows = rows.filter((x) => !x.archived && !issue);
-  }
-  if (sortMode === "rise") {
-    rows = rows.filter((x) => x.delta > 0).sort((a, b) => b.delta - a.delta);
-  } else if (sortMode === "stay") {
-    rows = rows.filter((x) => (x.history?.length || 0) > 1).sort((a, b) => a.history[0].at - b.history[0].at);
-  }
+  if (sortMode === "rise") rows.sort((a,b)=>(b.likes ?? -1)-(a.likes ?? -1));
+  if (sortMode === "stay") rows.sort((a,b)=>(b.publishedAt ?? 0)-(a.publishedAt ?? 0));
 
   if (briefOnly) {
     rows = rows.filter((x) => Boolean(x.suggestion && !x.archived && !issue));
@@ -967,25 +976,25 @@ function render() {
   $("tab-saved").setAttribute("aria-pressed", String(savedOnly));
 
   // 状态呼吸灯与采样说明
-  const issueMsg = board.failure
-    ? "最近一次采集失败，当前保留上一次有效样本。"
-    : board.stale
-      ? "暂无最新采样记录，请检查本机后台采集进程是否正在运行。"
-      : "";
-
+  const issueMsg = board.busy ? board.review : board.failure || "";
   $("status-dot").classList.toggle("warn", Boolean(issueMsg));
   $("status-text").textContent = board.at
-    ? `${shortClockOf(board.at)} 采样 · TOP 10 · 在榜 ${board.liveCount} · 离榜 ${board.rows.length-board.liveCount} · 每 ${state.interval} 分钟`
-    : "尚无本机采样记录";
+    ? `${shortClockOf(board.at)} 搜索 · ${board.total} 条视频 · ${board.rows.length} 个选题`
+    : "仅手动搜索";
 
+  $("status-text").title = issueMsg || board.review || "";
+  const busy = collectingNow || board.busy;
+  $("btn-collect").disabled = busy;
+  $("btn-collect-text").textContent = busy ? (board.busy && board.review.includes("Codex") ? "识别中…" : "采集中…") : "立即采集";
+  if (board.busy) $("status-text").textContent = board.review;
   const banner = $("notice-banner");
-  if (issueMsg) {
+  if (issueMsg || board.review?.startsWith("只完成")) {
     banner.hidden = false;
     banner.replaceChildren();
-    banner.append(el("span", "", issueMsg));
-    const quickCollect = el("button", "banner-collect-btn", collectingNow ? "正在采集抖音热榜…" : "⚡ 立即采集最新热榜");
+    banner.append(el("span", "", issueMsg || board.review));
+    const quickCollect = el("button", "banner-collect-btn", busy ? "处理中…" : "立即采集");
     quickCollect.type = "button";
-    quickCollect.disabled = collectingNow;
+    quickCollect.disabled = busy;
     quickCollect.onclick = () => triggerCollectNow();
     banner.append(quickCollect);
   } else {
@@ -1014,11 +1023,9 @@ function render() {
   $("stream-count").textContent = `${visibleRows.length} 条话题`;
 
   $("stream-note").textContent = {
-    heat: savedOnly
-      ? "当前在榜的收藏话题按抖音公开热度降序排列，已掉榜的收藏快照排在下方。"
-      : "优先展示在榜热度，不足 10 条时按过去 24 小时观测峰值补充离榜话题。# 表示抖音全站热榜名次，热度无法换算成实际推流量。",
-    rise: "仅展示近两小时名次上升的在榜话题，按升幅从高到低排列。",
-    stay: "按过去 24 小时内最近一段连续在榜时长从长到短排列。",
+    heat: "按同题作者的每小时可见互动合计排序。缺少发布时间或点赞数时速度未知，排在已知值后。排名仅限本轮搜索样本。",
+    rise: "按入选话题代表视频的可见点赞数排序。",
+    stay: "按入选话题代表视频的发布时间排序，时间未知的排在后面。",
   }[sortMode];
 
   let activeTopic = visibleRows.find((x) => x.id === selectedId);
@@ -1035,8 +1042,10 @@ function render() {
   if (visibleRows.length === 0) {
     const empty = el("div", "empty-card");
     empty.append(
-      el("h3", "", savedOnly ? "暂无符合条件的收藏选题" : "暂无符合条件的抖音 AI 话题"),
-      el("p", "", issueMsg || (queryFilter || briefOnly ? "可尝试清除过滤条件查看全部在榜话题。" : "等待本机下一轮热榜采样。")),
+      el("h3", "", savedOnly ? "暂无符合条件的收藏选题" : board.busy ? "正在整理本轮搜索结果"
+        : board.failure ? "本次搜索未取得视频" : !board.at ? "等待首次搜索" : "暂无符合条件的抖音 AI 话题"),
+      el("p", "", issueMsg || (queryFilter || briefOnly || sortMode !== "heat" ? "可切换到互动速度并清除筛选。"
+        : savedOnly ? "收藏后可在这里查看话题。" : "点击「立即采集」后按提示登录抖音，搜索成功后使用一次 Codex 账号额度。")),
     );
     listEl.append(empty);
   } else {
@@ -1066,7 +1075,7 @@ function render() {
 
       const topicCell = el("div", "m-topic-cell");
       topicCell.append(el("span", "m-title", x.title));
-      topicCell.append(el("span", "m-chart-rank", `原榜 #${String(x.rank).padStart(2, "0")}`));
+      topicCell.append(el("span", "m-chart-rank", x.keywords?.[0] || "收藏"));
       if (x.suggestion && !old) {
         topicCell.append(el("span", "m-brief-dot", "✦ 编导方案"));
       }
@@ -1083,8 +1092,8 @@ function render() {
 
       const heatCell = el("div", "m-heat");
       heatCell.append(el("b", "", x.heat.replace(/热度$/, "")));
-      const hdStr = !old ? formatHeatDelta(x.heatDelta) : "";
-      heatCell.append(el("small", "", old ? "离榜快照" : hdStr ? `${hdStr} / ${formatDurationCompact(x.minutes)}` : "首次采样"));
+
+      heatCell.append(el("small", "", old ? "历史快照" : speedLabel(x)));
 
       const deltaCell = el("div", "m-delta");
       deltaCell.append(el("span", `delta-pill ${tone}`, old ? "快照" : deltaLabel(x.delta)));
@@ -1092,8 +1101,8 @@ function render() {
       const stayCell = el("div", "m-stay");
       const stayLabel = el("div", "m-stay-label");
       stayLabel.append(
-        el("span", "", h.length > 1 ? `连续 ${formatDurationCompact(stayMin)}` : "首次观测"),
-        el("span", "", `${Math.max(1, h.length)} 轮`),
+        el("span", "", dateLabel(x)),
+        el("span", "", x.creators ? x.creators+" 位作者" : ""),
       );
       const stayBar = el("div", "stay-bar");
       const stayFill = el("div", `stay-fill ${tone === "down" ? "down" : tone === "flat" && !x.suggestion ? "flat" : ""}`);
@@ -1117,12 +1126,17 @@ function render() {
 }
 
 /* =========================================================
-   数据拉取与 60 秒自动静默刷新
+   手动采集期间只轮询本机处理进度
    ========================================================= */
 let collectingNow = false;
+let progress;
+function scheduleProgress() {
+  clearTimeout(progress);
+  if (collectingNow || state?.board?.busy) progress = setTimeout(() => loadBoard(false), 2000);
+}
 
 async function triggerCollectNow() {
-  if (collectingNow) return;
+  if (collectingNow || state?.board?.busy) return;
   collectingNow = true;
   const btn = $("btn-collect");
   const label = $("btn-collect-text");
@@ -1132,10 +1146,13 @@ async function triggerCollectNow() {
   }
   if (label) label.textContent = "采集中…";
   if (state) render();
-  showToast("⚡ 正在调用本机 Edge 抓取最新抖音热榜…");
+  showToast("⚡ 正在打开专用 Edge，按提示完成登录或验证…");
 
+  scheduleProgress();
   try {
-    const res = await fetch("/api/site/creator/collect", { method: "POST", cache: "no-store" });
+    const res = await fetch("/api/site/creator/collect", {
+      method: "POST", cache: "no-store", headers: { "X-Creator-Action": "collect" },
+    });
     if (res.status === 404) {
       showToast("请先关闭并重新双击「启动选题页.cmd」以激活新增的采集接口");
       return;
@@ -1145,12 +1162,13 @@ async function triggerCollectNow() {
       showToast(payload.message || "手动采集未成功，请检查网络或本机服务");
       return;
     }
-    await loadBoard(false);
-    showToast("✓ 最新抖音热榜采集完成，已同步更新！");
+    showToast(`已采集 ${payload.topics} 条。 ${payload.review}`);
   } catch {
     showToast("无法连接本机采集接口，请检查本机服务是否运行");
   } finally {
+    clearTimeout(progress);
     collectingNow = false;
+    await loadBoard(false);
     if (btn) {
       btn.disabled = false;
       btn.classList.remove("collecting");
@@ -1180,6 +1198,7 @@ async function loadBoard(manual = false) {
     banner.textContent = "无法读取最新榜单数据，请检查本机 API 服务是否正在运行。";
   } finally {
     btn.disabled = false;
+    scheduleProgress();
     setTimeout(() => btn.classList.remove("spinning"), 260);
   }
 }
@@ -1223,7 +1242,7 @@ function renderSpotlightList() {
   ).slice(0, 8);
 
   if (matched.length) {
-    container.append(el("div", "sp-group-title", q ? `匹配选题 · ${matched.length} 条` : "热门在榜与收藏选题"));
+    container.append(el("div", "sp-group-title", q ? `匹配选题 · ${matched.length} 条` : "搜索结果与收藏选题"));
     for (const x of matched) {
       const actionIdx = spotlightActions.length;
       const run = () => {
@@ -1281,7 +1300,7 @@ function renderSpotlightList() {
       : []),
     {
       icon: "✦",
-      label: briefOnly ? "关闭过滤：显示全部在榜 AI 话题" : "一键过滤：仅展示包含 Astra 高推理拍摄方案的话题",
+      label: briefOnly ? "关闭过滤：显示全部 AI 话题" : "一键过滤：仅展示包含 Astra 高推理拍摄方案的话题",
       key: "B",
       run: () => {
         savedOnly = false;
@@ -1292,7 +1311,7 @@ function renderSpotlightList() {
     },
     {
       icon: "★",
-      label: savedOnly ? "切换到「今日热榜」实时视图" : `切换到「收藏夹」查看已存快照（${Object.keys(picks).length} 条）`,
+      label: savedOnly ? "切换到「AI 选题」实时视图" : `切换到「收藏夹」查看已存快照（${Object.keys(picks).length} 条）`,
       key: "S",
       run: () => {
         savedOnly = !savedOnly;
@@ -1313,7 +1332,7 @@ function renderSpotlightList() {
     },
     {
       icon: "⚡",
-      label: "立即调用本机 Edge 采集最新一轮抖音热榜",
+      label: "搜索抖音 AI 视频并调用 Codex 识别和生成拍摄建议",
       key: "G",
       run: () => {
         closeSpotlight();
@@ -1322,7 +1341,7 @@ function renderSpotlightList() {
     },
     {
       icon: "↻",
-      label: "立即重读本机最新热榜采样数据",
+      label: "立即重读本机最新搜索结果",
       key: "R",
       run: () => {
         closeSpotlight();
@@ -1675,6 +1694,3 @@ function initDaylightFluidEngine() {
 initDaylightFluidEngine();
 requestAnimationFrame(syncAllGliders);
 loadBoard(false);
-setInterval(() => {
-  if (!document.hidden) loadBoard(false);
-}, 60_000);

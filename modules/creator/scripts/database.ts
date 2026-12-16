@@ -89,9 +89,16 @@ export async function database(install: boolean) {
 export async function migrate(env: NodeJS.ProcessEnv) {
   const child = spawnSync(process.execPath,["scripts/migrate.ts"],{env,stdio:"inherit",windowsHide:true});
   if (child.status !== 0) throw new Error("数据库迁移失败，已停止启动。");
-  const sql = postgres(env.DATABASE_URL!,{max:1});
+}
+
+export async function manualBudget(url: string) {
+  const sql = postgres(url,{max:1});
   try {
     await sql`INSERT INTO budgets(service,per_minute,per_hour,per_day,note)
-      VALUES ('creator-codex',1,1,1,'Local creator daily brief') ON CONFLICT DO NOTHING`;
+      VALUES ('creator-codex',3,12,48,'Local creator manual review')
+      ON CONFLICT (service) DO UPDATE SET per_minute=excluded.per_minute, per_hour=excluded.per_hour,
+        per_day=excluded.per_day, note=excluded.note
+      WHERE budgets.note='Local creator daily brief' AND budgets.per_minute=1
+        AND budgets.per_hour=1 AND budgets.per_day=1`;
   } finally { await sql.end(); }
 }

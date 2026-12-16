@@ -70,11 +70,10 @@ function detail(x, board) {
   }
   const h = x.history;
   const old = x.archived || board.stale || board.failure;
-  line(d,el("span","label","抖音热榜"),el("small","",x.peakAt?time(x.peakAt)+" 离榜话题峰值":old?"历史样本":time(board.at)+" 采样"));
+  line(d,el("span","label","抖音 AI 搜索"),el("small","",old?"历史样本":time(board.at)+" 采样"));
   d.append(el("h2","",x.title));
   const metrics = el("div","metrics");
-  const pairs = [["话题热度",x.heat.replace("热度","")],["抖音榜位","#"+x.rank],
-    ["连续观测",h.length>1?duration(Math.round((h.at(-1).at-h[0].at)/60000)):"首次"]];
+  const pairs = [["代表视频",x.heat],["互动/小时",x.speed ?? "未知"],["作者数",x.creators || "未知"]];
   for (const [key,val] of pairs) {
     const box=el("div");
     box.append(el("small","",key),el("b","",val));
@@ -82,26 +81,31 @@ function detail(x, board) {
   }
   d.append(metrics);
   const plot=el("div","plot");
-  line(plot,el("small","","榜单名次 · 越高越靠前"),el("b",color(x),(x.delta!=null?duration(x.minutes)+"  ":"")+change(x)));
+  line(plot,el("small","","视频样本排名"),el("b",color(x),(x.delta!=null?duration(x.minutes)+"  ":"")+change(x)));
   if (h.length>1) {
     plot.append(graph(x,false));
     line(plot,el("small","",time(h[0].at)+"  #"+h[0].rank),el("small","",time(h.at(-1).at)+"  #"+x.rank));
   } else plot.append(el("p","hint","本段只有一个采样点，暂无连续走势。"));
   d.append(plot);
-  if (x.prior) d.append(el("p","hint","断采或离榜前："+time(x.prior.at)+"  第 "+x.prior.rank+" 位。两段分开统计。"));
+  for (const video of x.sources || []) {
+    const link=el("a","hint",(video.author ? "@"+video.author+" · " : "") + video.title + " ↗");
+    link.href="https://www.douyin.com/video/"+encodeURIComponent(video.id);
+    link.target="_blank";link.rel="noopener noreferrer";
+    const p=el("p","hint");p.append(link);d.append(p);
+  }
   if (!old && x.heatDelta != null) {
     const diff = Math.abs(x.heatDelta);
     const amount = diff>=10000 ? diff/10000+"万" : diff.toLocaleString("zh-CN");
     const movement = x.heatDelta===0?"持平":(x.heatDelta>0?"增加约 ":"减少约 ")+amount;
-    d.append(el("p","hint","近 "+duration(x.minutes)+" · 话题热度"+movement));
+    d.append(el("p","hint","近 "+duration(x.minutes)+" · 视频点赞"+movement));
   }
   const pitch=el("div","pitch");
   const span=h.at(-1).at-h[0].at;
-  const title=old?"只作历史参考":x.delta<0 && x.heatDelta<0?"热度和排名都在回落，开拍前再看一轮":
-    x.heatDelta<0?"热度回落，发片前再看一轮":x.delta<0?"名次回落，发片前再看一轮":
+  const title=old?"只作历史参考":x.delta<0 && x.heatDelta<0?"点赞和排名都在回落，开拍前再看一轮":
+    x.heatDelta<0?"点赞回落，发片前再看一轮":x.delta<0?"名次回落，发片前再看一轮":
     span<6*3600000?"还在观察，先验证拍摄成本":x.delta>0?"仍在上升，检查最新进展":"名次持平，检查新增讨论";
   pitch.append(el("h3","",title),el("p","",old?"当前没有可核实的新榜位，请先查看抖音原话题。":
-    x.delta<0?"看同题材的新作是否也在起量。如果热度也在回落，谨慎投入半天制作。":
+    x.delta<0?"看同题材的新作是否也在起量。如果点赞也在回落，谨慎投入半天制作。":
     "你的制作周期约为半天到一天。先核对来源、发布日期和可复现性，再结合后续排名决定是否开拍。"));
   if (x.suggestion && !old) {
     const hint = x.suggestion;
@@ -110,8 +114,8 @@ function detail(x, board) {
     d.append(pitch,el("p","hint",title));
   } else d.append(pitch);
   const actions=el("div","actions");
-  const link=el("a","primary","查看抖音话题 ↗");
-  link.href="https://www.douyin.com/hot/"+encodeURIComponent(x.id)+"/"+encodeURIComponent(x.title);
+  const link=el("a","primary","查看抖音原作 ↗");
+  link.href=x.video?"https://www.douyin.com/video/"+encodeURIComponent(x.id):"https://www.douyin.com/hot/"+encodeURIComponent(x.id)+"/"+encodeURIComponent(x.title);
   link.target="_blank";link.rel="noopener noreferrer"; actions.append(link);
   const key=pickKey(x);
   button(actions,picks[key]?"取消收藏":"收藏选题",!!picks[key],()=>{
@@ -129,29 +133,32 @@ function render() {
   $("all").setAttribute("aria-pressed",!savedOnly);
   $("saved").setAttribute("aria-pressed",savedOnly);
   $("clock").textContent="北京时间 "+time(state.now);
-  const issue=board.failure?"最近一次采集失败，保留上一次有效样本。":board.stale?"暂无新样本，请检查本机采集是否运行。":"";
+  const issue=board.failure || (board.stale?"点击「立即采集」搜索 AI 视频，并在专用 Edge 中完成登录或验证。":"");
   $("message").className=issue?"warn":"";
-  $("message").textContent=issue || "AI 热度 TOP 10 · 当前在榜 "+board.liveCount+" 条 · 近24小时离榜 "+(board.rows.length-board.liveCount)+" 条 · 采样于 "+time(board.at)+" · 每 "+state.interval+" 分钟更新";
+  $("message").textContent=issue || "已搜索 "+board.total+" 条视频 · "+board.rows.length+" 个选题 · "+time(board.at)+" · "+board.review;
+  $("message").title=issue || board.review || "";
+  $("collect").disabled=collecting || board.busy;
+  if (board.busy) $("message").textContent=board.review;
   $("sort").replaceChildren();
-  for (const [key,label] of [["heat","当前最热"],["rise","排名上升"],["stay","持续在榜"]]) {
+  for (const [key,label] of [["heat","互动速度"],["rise","点赞最多"],["stay","最新发布"]]) {
     button($("sort"),label,key===mode,()=>{mode=key;selected="";render();});
   }
   let rows=board.rows.filter(x=>!savedOnly || picks[pickKey(x)]);
   if (savedOnly) rows.push(...Object.values(picks).filter(x=>!rows.some(r=>r.id===x.id)));
-  if (mode!=="heat") rows=rows.filter(x=>!x.archived && !issue);
-  if (mode==="rise") rows=rows.filter(x=>x.delta>0).sort((a,b)=>b.delta-a.delta);
-  if (mode==="stay") rows=rows.filter(x=>x.history.length>1).sort((a,b)=>a.history[0].at-b.history[0].at);
+  if (mode==="rise") rows.sort((a,b)=>(b.likes ?? -1)-(a.likes ?? -1));
+  if (mode==="stay") rows.sort((a,b)=>(b.publishedAt ?? 0)-(a.publishedAt ?? 0));
   $("count").textContent=rows.length+" 条";
   $("note").textContent=({
-    heat:savedOnly?"在榜话题按热度排序，已离榜的收藏快照排在后面。":"在榜优先，不足 10 条时补充近 24 小时已离榜话题，按观测峰值排序。# 表示全站热榜名次，热度无法换算成实际推流量。",
-    rise:"只显示名次上升的话题，按升幅排列。点击查看实际对比间隔。",
-    stay:"按过去 24 小时内最近一段连续在榜的时长排序。"
+    heat:"按同题作者每小时可见互动合计排序，只反映本次搜索样本。",
+    rise:"按入选话题代表视频的点赞数排序。",
+    stay:"按代表视频的发布时间排序，未知时间排在后面。"
   })[mode];
   const pinned=rows.find(x=>x.id===selected);
   if (!pinned) selected="";
   const choice=pinned || rows[0];
   $("rows").replaceChildren();
-  if (!rows.length) $("rows").append(el("div","empty",issue || (savedOnly?"暂无符合条件的抖音收藏。":"暂无符合条件的抖音话题。")));
+  if (!rows.length) $("rows").append(el("div","empty",issue || (savedOnly?"暂无符合条件的抖音收藏。"
+    : mode==="heat"?"暂未匹配 AI 话题。"+(board.review || ""):"暂无符合条件的抖音话题。")));
   for (const x of rows) {
     const b=button($("rows"),"",x===choice,()=>{
       selected=x.id;
@@ -161,7 +168,8 @@ function render() {
     });
     b.className="row";
     const info=el("span"),tags=el("span","tags");
-    const labels=[x.heat,x.peakAt?"已离榜 · 24小时观测峰值":x.archived?"收藏快照":picks[pickKey(x)]?"已收藏":"",mode==="stay"?duration(Math.round((board.at-x.history[0].at)/60000)):""];
+    const labels=[x.heat, x.speed==null?"速度未知":x.speed+" 次/时",x.archived?"收藏快照":picks[pickKey(x)]?"已收藏":"",
+      x.publishedDay || "发布时间未知"];
     for(const text of labels.filter(Boolean)) tags.append(el("span","",text));
     info.append(el("span","topic",x.title),tags);
     const trend=el("span","movement "+color(x));
@@ -181,10 +189,34 @@ async function load() {
   } catch {
     $("message").className="warn";
     $("message").textContent="无法读取最新榜单，请检查本机服务。";
-  } finally { $("refresh").disabled=false; }
+  } finally { $("refresh").disabled=false; scheduleProgress(); }
 }
 $("all").onclick=()=>{savedOnly=false;mode="heat";selected="";render();};
 $("saved").onclick=()=>{savedOnly=true;mode="heat";selected="";render();};
+let collecting=false, progress;
+function scheduleProgress() {
+  clearTimeout(progress);
+  if (collecting || state?.board.busy) progress=setTimeout(load,2000);
+}
+$("collect").onclick=async()=>{
+  if (collecting || state?.board.busy) return;
+  collecting=true;
+  $("collect").disabled=true;
+  $("message").textContent="正在搜索 AI 视频…";
+  scheduleProgress();
+  let notice;
+  try {
+    const res=await fetch("/api/site/creator/collect",{method:"POST",headers:{"X-Creator-Action":"collect"}});
+    const result=await res.json();
+    notice=result.ok ? result.review : result.message;
+  } catch { notice="无法连接本机采集接口。"; }
+  finally {
+    clearTimeout(progress);
+    collecting=false;
+    await load();
+    $("collect").disabled=Boolean(state?.board.busy);
+    if (notice && !$("message").textContent.includes(notice)) $("message").textContent=notice+" "+$("message").textContent;
+  }
+};
 $("refresh").onclick=load;
 load();
-setInterval(()=>{if (!document.hidden) load();},60000);

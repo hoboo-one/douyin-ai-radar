@@ -5,7 +5,7 @@ import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { createConnection, createServer } from "node:net";
 import { executable } from "../backend/codex.ts";
-import { database, freePort, host, migrate, stopDatabase } from "./database.ts";
+import { database, freePort, host, migrate, manualBudget, stopDatabase } from "./database.ts";
 
 const root = path.resolve(import.meta.dirname, "../../..");
 process.chdir(root);
@@ -91,7 +91,7 @@ async function main() {
     process.env[key] && existsSync(path.join(process.env[key]!, "Microsoft/Edge/Application/msedge.exe")));
   if (!edge) console.warn("未找到 Edge，采集已暂停。安装 Microsoft Edge 后重新启动。");
   const ai = edge && !verify && loggedIn();
-  console.log(ai?"Codex 已登录，拍摄建议使用账号额度，每 24 小时至多一批。":"AI 建议已暂停。请检查 Edge 和 Codex 桌面版 ChatGPT 登录状态。");
+  console.log(ai?"点击立即采集后，Codex 使用账号额度分析抖音搜索结果并生成拍摄建议。":"当前仅按关键词筛选。请检查 Edge 和 Codex 桌面版 ChatGPT 登录状态。");
   const port = await freePort(3000);
   const origin = "http://"+host+":"+port;
   const env = {
@@ -105,12 +105,13 @@ async function main() {
     await migrate(env);
     writeFileSync(".data/toolchain/installed","douyin-ai-radar");
   }
+  await manualBudget(env.DATABASE_URL);
   if (stopping) return;
   const enabled = String(edge && !verify);
   for (const role of ["api","worker"]) {
     const model = String(role==="worker" && ai);
     const runtime = { ...env, COLLECT_ENABLED:enabled, CREATOR_CHARTS_ENABLED:enabled,
-      MODEL_CALLS_ENABLED:model, CREATOR_BRIEF_ENABLED:model };
+      MODEL_CALLS_ENABLED:model, CREATOR_BRIEF_ENABLED:String(ai) };
     const child = spawn(process.execPath,["apps/"+role+"/src/main.ts"],{env:runtime,stdio:"inherit",windowsHide:true});
     children.push(child);
     child.on("error",error=>{ console.error(error.message); stop(1); });
@@ -126,10 +127,6 @@ async function main() {
       address = origin+"/creator/studio";
       open(address);
       console.log("请保留本窗口。退出时双击停止服务.cmd。");
-      if (status.board.stale && enabled==="true") {
-        fetch(origin+"/api/site/creator/collect",{method:"POST"})
-          .then(r=>console.log(r.ok?"已采样。":"采样失败，可稍后手动重试。")).catch(()=>{});
-      }
       return;
     }
     if (Date.now()>deadline) throw new Error("网页启动超时，请查看上方日志。");

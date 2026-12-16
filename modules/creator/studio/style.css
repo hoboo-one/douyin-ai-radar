@@ -1693,3 +1693,40 @@ button:focus-visible, a:focus-visible, input:focus-visible, summary:focus-visibl
     transition-duration: 0.01ms !important;
   }
 }
+
+.source-panel {
+  height: 100%;
+  overflow: auto;
+  padding: 4px 2px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  user-select: text;
+}
+.source-entry {
+  display: grid;
+  gap: 7px;
+  padding: 14px;
+  color: var(--ink-1);
+  background: rgba(80, 100, 228, 0.055);
+  border-radius: 14px;
+  text-decoration: none;
+  font-size: 14px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.source-entry:hover { background: rgba(80, 100, 228, 0.11); }
+.source-entry small { color: var(--ink-2); }
+.no-topic .hero-left { justify-content: center; }
+.no-topic .hero-left .btn-primary { margin: 20px 0 10px; cursor: pointer; }
+.no-topic .chart-stage { height: auto; min-height: 136px; }
+.no-topic .source-panel { height: auto; }
+.query-tags { display: flex; flex-wrap: wrap; gap: 8px; padding: 15px 0 6px; }
+.query-tags span {
+  padding: 7px 12px;
+  background: #eef1ff;
+  color: #3849b3;
+  border-radius: 20px;
+  font-weight: 600;
+  font-size: 13px;
+}

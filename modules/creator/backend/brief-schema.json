@@ -14,7 +14,9 @@
           "index",
           "angle",
           "demo",
-          "check"
+          "check",
+          "related",
+          "topic"
         ],
         "properties": {
           "index": {
@@ -27,6 +29,15 @@
             "type": "string"
           },
           "check": {
+            "type": "string"
+          },
+          "related": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            }
+          },
+          "topic": {
             "type": "string"
           }
         }

@@ -26,7 +26,7 @@
       <nav class="seg-track" id="view-seg" aria-label="榜单视图">
         <span class="seg-glider" aria-hidden="true"></span>
         <button type="button" class="seg-btn" id="tab-all" aria-pressed="true">
-          <span>今日热榜</span>
+          <span>AI 选题</span>
           <span class="count-badge" id="count-all">0</span>
         </button>
         <button type="button" class="seg-btn" id="tab-saved" aria-pressed="false">
@@ -48,7 +48,7 @@
         <kbd class="kbd">⌘K</kbd>
       </button>
 
-      <button type="button" class="collect-pill-btn" id="btn-collect" title="调用本机 Edge 立即抓取最新抖音热榜">
+      <button type="button" class="collect-pill-btn" id="btn-collect" title="搜索抖音视频并使用 Codex 账号额度识别选题">
         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg>
         <span id="btn-collect-text">立即采集</span>
       </button>
@@ -94,13 +94,14 @@
     <div class="hero-chart-card" id="hero-right">
       <div class="chart-top">
         <div class="chart-title-wrap">
-          <span class="chart-title" id="chart-heading">24 小时连续在榜轨迹</span>
+          <span class="chart-title" id="chart-heading">选题来源</span>
           <span class="chart-sub" id="chart-subtitle">正在读取采样序列…</span>
         </div>
         <div class="seg-track mini-seg" id="chart-mode-seg" role="group" aria-label="走势维度">
           <span class="seg-glider" aria-hidden="true"></span>
-          <button type="button" class="seg-btn" data-chart-mode="rank" aria-pressed="true">榜位轨迹</button>
-          <button type="button" class="seg-btn" data-chart-mode="heat" aria-pressed="false">热度曲线</button>
+          <button type="button" class="seg-btn" data-chart-mode="sources" aria-pressed="true">来源</button>
+          <button type="button" class="seg-btn" data-chart-mode="rank" aria-pressed="false">排名</button>
+          <button type="button" class="seg-btn" data-chart-mode="heat" aria-pressed="false">点赞</button>
         </div>
       </div>
       <div class="chart-stage" id="chart-stage">
@@ -109,15 +110,15 @@
     </div>
   </section>
 
-  <!-- 3. Google Trends × macOS 热榜动量流 -->
+  <!-- 3. Google Trends × macOS 选题列表 -->
   <section class="stream-section" aria-label="AI 话题动量列表">
     <div class="stream-bar">
       <div class="filter-cluster">
         <div class="seg-track" id="sort-seg" role="group" aria-label="排序方式">
           <span class="seg-glider" aria-hidden="true"></span>
-          <button type="button" class="seg-btn" data-sort="heat" aria-pressed="true">热度峰值</button>
-          <button type="button" class="seg-btn" data-sort="rise" aria-pressed="false">飙升势能</button>
-          <button type="button" class="seg-btn" data-sort="stay" aria-pressed="false">持久霸榜</button>
+          <button type="button" class="seg-btn" data-sort="heat" aria-pressed="true">互动速度</button>
+          <button type="button" class="seg-btn" data-sort="rise" aria-pressed="false">点赞最多</button>
+          <button type="button" class="seg-btn" data-sort="stay" aria-pressed="false">最新发布</button>
         </div>
 
         <button type="button" class="glass-pill-toggle" id="filter-brief" aria-pressed="false">
@@ -144,13 +145,13 @@
   <!-- 4. 底部折叠式数据口径说明 -->
   <details class="methods-card">
     <summary>
-      <span>数据来源与热度计算口径</span>
+      <span>数据来源与排序说明</span>
       <span class="methods-clock" id="beijing-clock"></span>
     </summary>
     <div class="methods-body">
-      <p>唯一信源为<a href="https://www.douyin.com/hot" target="_blank" rel="noopener noreferrer">抖音热榜</a>公开的 50 条有效话题，按话题标题筛选 AI 新产品、模型实测、教程与前沿事件，过滤明显营销及未经证实的传闻。热度是平台公开指标，无法据此换算实际推荐曝光量或播放量；标题筛选可能误判或漏选，开拍前请点开原话题核实事实与演示条件。</p>
-      <p>排名升幅与热度变化对比同一话题约两小时前的数据，连续记录不足两小时时按实际间隔比较；只有一个采样点时不计算差值。掉榜、采样失败或间隔超过 40 分钟会中断连续曲线，重新上榜按新一段轨迹统计。</p>
-      <p>本机后台每 30 分钟采样一次；页面刷新只重读本机数据库结果，不触发采集或模型调用。收藏仅保存在当前浏览器本地存储，话题掉榜后仍可在「收藏夹」查看当时快照并访问原话题。</p>
+      <p>「立即采集」在专用 Edge 中搜索 AI、人工智能、前沿科技、AI工具、AI视频、大模型、AI智能体、AI编程、具身智能、AI黑科技。需要登录或验证时请在窗口内完成。启动和刷新只读取已有数据。</p>
+      <p>每组最多读取 12 条视频，按视频 ID 去重。剔除已知超过 7 天的作品，日期未知的保留并标注。Codex 每轮最多调用一次，合并同一事件并推荐最多 10 条。搜索范围和结果会因登录状态而变化。</p>
+      <p>互动速度按可见点赞、评论和分享之和除以发布小时数估算，不足一小时按一小时算。缺少日期或点赞数时不估算。按作者昵称各取同题最高速度后相加，未知作者只在全部缺失时参考代表视频。排序只反映本次样本，点赞和排名走势对应代表视频。收藏保存在当前浏览器。</p>
     </div>
   </details>
 </div>
@@ -160,7 +161,7 @@
   <div class="spotlight-modal" id="spotlight-modal">
     <div class="sp-input-row">
       <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#4658e8" stroke-width="2.3" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg>
-      <input type="search" id="spotlight-input" class="sp-input" placeholder="搜索在榜 AI 选题、收藏快照或执行快捷指令…" autocomplete="off" spellcheck="false">
+      <input type="search" id="spotlight-input" class="sp-input" placeholder="查找本批 AI 选题、收藏快照或执行快捷指令…" autocomplete="off" spellcheck="false">
       <button type="button" class="kbd kbd-btn" id="spotlight-esc">ESC</button>
     </div>
     <div class="sp-body" id="spotlight-results"></div>
